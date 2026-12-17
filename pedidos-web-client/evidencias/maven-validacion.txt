@@ -1,0 +1,41 @@
+Evaluacion Integral - validacion automatizada local
+
+Comando: mvn -q -f <proyecto>\pom.xml package
+Resultado: los seis proyectos terminaron correctamente (exit code 0).
+
+Resultados Surefire:
+- discovery-server: 1 prueba, 0 fallos, 0 errores, 0 omitidas
+- api-gateway: 1 prueba, 0 fallos, 0 errores, 0 omitidas
+- inventario-service: 2 pruebas, 0 fallos, 0 errores, 0 omitidas
+- pedidos-service: 3 pruebas, 0 fallos, 0 errores, 0 omitidas
+- pedidos-reportes-service: 3 pruebas, 0 fallos, 0 errores, 0 omitidas
+- pedidos-web-client: 4 pruebas, 0 fallos, 0 errores, 0 omitidas
+Total: 14 pruebas, 0 fallos, 0 errores, 0 omitidas.
+
+La suite de pedidos verifica commit, rollback local al fallar la insercion de
+la revision y el contrato HTTP 409 para una revision duplicada. El rollback se
+prueba con H2; no se presenta como una ejecucion manual en MySQL.
+
+Validacion integrada:
+- Inventario desplegado en WildFly 41, puerto 8082; conexion a SQL Server
+  InventarioDB comprobada y endpoint de productos disponible.
+- Newman ejecuto C1-C5 y C7 el 2026-12-14: 20 solicitudes, 20 aserciones
+  aprobadas, 0 fallos (exit code 0). Ver evidencias/newman-integracion-20261214.txt.
+- La coleccion autentica la solicitud de health de Web con credenciales locales.
+  El archivo de entorno versionado mantiene webPassword vacio.
+- C6 sigue siendo la prueba automatizada con H2; no se presenta como rollback
+  manual contra MySQL.
+- Dos ejecuciones C1 crearon dos pedidos de laboratorio y reservaron dos
+  unidades en total. Los registros siguen en las bases y no se limpiaron.
+
+Validacion de navegador:
+- Chromium verifico el formulario de acceso y el flujo de rechazo de
+  credenciales invalidas.
+- Playwright inicio sesion, abrio la pantalla protegida de supervision, reviso
+  un pedido pendiente de laboratorio y comprobo el estado Revisado.
+- Captura: evidencias/web-supervision-success.png
+- La revision de prueba modifico un pedido de laboratorio preexistente; no
+  cambio stock.
+
+Repositorio publico: https://github.com/Adri123Vldz/evaluacion-integral-nrc4622
+Pendiente para la entrega: agregar el enlace del video despues de grabarlo.
