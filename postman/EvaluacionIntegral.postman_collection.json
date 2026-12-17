@@ -1,0 +1,558 @@
+{
+  "info": {
+    "_postman_id": "4c28ded5-0301-4ad0-9c70-4622e1a10001",
+    "name": "ISIL EI NRC 4622",
+    "description": "C1-C7: integración por Gateway, revisión transaccional, validaciones, consultas, descubrimiento y health. Ejecutar contra datos de prueba reiniciables.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "C1 - Consultar stock inicial",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/inventario/productos/codigo/{{productoCodigo}}/stock",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "inventario", "productos", "codigo", "{{productoCodigo}}", "stock"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Stock inicial disponible por Gateway', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.codigo).to.eql(pm.environment.get('productoCodigo'));",
+              "  pm.expect(body.stock).to.be.a('number');",
+              "  pm.environment.set('stockInicial', body.stock);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C1 - Crear pedido integrado",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cliente\": \"{{clientePrueba}}\",\n  \"productoCodigo\": \"{{productoCodigo}}\",\n  \"cantidad\": {{cantidadPedido}}\n}"
+        },
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "pedidos"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Pedido creado', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.id).to.be.a('number');",
+              "  pm.environment.set('pedidoId', body.id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C1 - Verificar stock posterior",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/inventario/productos/codigo/{{productoCodigo}}/stock",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "inventario", "productos", "codigo", "{{productoCodigo}}", "stock"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('La reserva redujo el stock en la cantidad pedida', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  const esperado = Number(pm.environment.get('stockInicial')) - Number(pm.environment.get('cantidadPedido'));",
+              "  pm.expect(body.stock).to.eql(esperado);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C2 - Revisar pedido",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"Revisión EI conforme\"\n}"
+        },
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "pedidos", "{{pedidoId}}", "revisiones"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Revisión confirmada con trazabilidad', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.pedidoId).to.eql(Number(pm.environment.get('pedidoId')));",
+              "  pm.expect(body.revisado).to.eql(true);",
+              "  pm.expect(body.observacion).to.eql('Revisión EI conforme');",
+              "  pm.expect(body.fechaRevision).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C3 - Revisión duplicada",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"No debe reemplazar la primera revisión\"\n}"
+        },
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "pedidos", "{{pedidoId}}", "revisiones"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Duplicado devuelve conflicto', function () { pm.response.to.have.status(409); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C4 - Observación vacía",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"   \"\n}"
+        },
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/{{pedidoId}}/revisiones",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "pedidos", "{{pedidoId}}", "revisiones"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Observación vacía devuelve 400', function () { pm.response.to.have.status(400); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C4 - Pedido inexistente",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"observacion\": \"No debe crear una revisión\"\n}"
+        },
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/pedidos/{{pedidoInexistente}}/revisiones",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "pedidos", "{{pedidoInexistente}}", "revisiones"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('ID inexistente devuelve 404', function () { pm.response.to.have.status(404); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C4 - Estado inválido",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/revisiones?estado=INVALIDO",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "reportes", "revisiones"],
+          "query": [{ "key": "estado", "value": "INVALIDO" }]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Estado inválido devuelve 400', function () { pm.response.to.have.status(400); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C5 - Listado de pedidos pendientes",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/revisiones?estado=PENDIENTE",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "reportes", "revisiones"],
+          "query": [{ "key": "estado", "value": "PENDIENTE" }]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Filtro pendiente devuelve una lista solo pendiente', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json()).to.be.an('array');",
+              "  pm.response.json().forEach(function (item) { pm.expect(item.revisado).to.eql(false); });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C5 - Listado de pedidos revisados",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/revisiones?estado=REVISADO",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "reportes", "revisiones"],
+          "query": [{ "key": "estado", "value": "REVISADO" }]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Filtro revisado incluye el pedido creado', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const revisados = pm.response.json();",
+              "  pm.expect(revisados).to.be.an('array');",
+              "  pm.expect(revisados.some(function (item) { return item.pedidoId === Number(pm.environment.get('pedidoId')); })).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C5 - Estadísticas de revisión",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/reportes/estadisticas/revisiones",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "reportes", "estadisticas", "revisiones"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Resumen de revisión respeta totales y porcentaje', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.totalPedidos).to.be.a('number');",
+              "  pm.expect(body.totalRevisados + body.totalPendientes).to.eql(body.totalPedidos);",
+              "  pm.expect(body.porcentajeRevisado).to.be.a('number');",
+              "  if (body.totalPedidos === 0) pm.expect(body.porcentajeRevisado).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Reserva de stock no publicada por Gateway",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cantidad\": 1\n}"
+        },
+        "url": {
+          "raw": "{{baseGateway}}/api/v1/inventario/productos/codigo/{{productoCodigo}}/reservas",
+          "host": ["{{baseGateway}}"],
+          "path": ["api", "v1", "inventario", "productos", "codigo", "{{productoCodigo}}", "reservas"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Gateway no publica POST de reserva', function () { pm.response.to.have.status(404); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Registro Eureka",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "url": {
+          "raw": "{{eurekaBase}}/eureka/apps",
+          "host": ["{{eurekaBase}}"],
+          "path": ["eureka", "apps"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Eureka registra Gateway, Pedidos y Reportes', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.text().toUpperCase();",
+              "  ['API-GATEWAY', 'PEDIDOS-SERVICE', 'PEDIDOS-REPORTES-SERVICE'].forEach(function (name) { pm.expect(body).to.include(name); });",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Health de Discovery",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{discoveryBase}}/actuator/health",
+          "host": ["{{discoveryBase}}"],
+          "path": ["actuator", "health"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Discovery está UP', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Health de Gateway",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseGateway}}/actuator/health",
+          "host": ["{{baseGateway}}"],
+          "path": ["actuator", "health"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Gateway está UP', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Health de Pedidos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{pedidosBase}}/actuator/health",
+          "host": ["{{pedidosBase}}"],
+          "path": ["actuator", "health"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Pedidos está UP', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Health de Reportes",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{reportesBase}}/actuator/health",
+          "host": ["{{reportesBase}}"],
+          "path": ["actuator", "health"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Reportes está UP', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Abrir formulario de acceso Web",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{webBase}}/login",
+          "host": ["{{webBase}}"],
+          "path": ["login"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const csrf = pm.response.text().match(/name=\"_csrf\"\\s+type=\"hidden\"\\s+value=\"([^\"]+)\"/);",
+              "pm.test('Formulario Web entrega token CSRF', function () { pm.response.to.have.status(200); pm.expect(csrf).to.not.eql(null); });",
+              "if (csrf) pm.environment.set('webCsrf', csrf[1]);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Iniciar sesión Web",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "username", "value": "{{webUsername}}", "type": "text" },
+            { "key": "password", "value": "{{webPassword}}", "type": "text" },
+            { "key": "_csrf", "value": "{{webCsrf}}", "type": "text" }
+          ]
+        },
+        "url": {
+          "raw": "{{webBase}}/login",
+          "host": ["{{webBase}}"],
+          "path": ["login"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Inicio de sesión Web completado', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C7 - Health de Web",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{webBase}}/actuator/health",
+          "host": ["{{webBase}}"],
+          "path": ["actuator", "health"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('Web está UP', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('UP'); });"]
+          }
+        }
+      ]
+    }
+  ]
+}

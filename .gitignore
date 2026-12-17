@@ -1,0 +1,9 @@
+**/target/
+**/build/
+**/bin/
+**/obj/
+**/config/database.properties
+**/.env
+**/.env.*
+fuentes-originales/
+*.log
